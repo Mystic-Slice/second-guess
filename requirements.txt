@@ -1,0 +1,12 @@
+numpy
+pandas
+matplotlib
+seaborn
+scipy
+prettytable
+tqdm
+jupyter
+notebook
+torch
+transformers
+peft
