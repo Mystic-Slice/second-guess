@@ -27,7 +27,7 @@ import pandas as pd
 import seaborn as sns
 from prettytable import PrettyTable
 
-from second_guess_eval import (
+from answer_change_resolution import (
     analyze_one_pair as analyze_answer_change_pair,
     build_base_id,
 )
@@ -35,7 +35,7 @@ from core.config import COLORS, DATASETS, DATASET_OPTION_SEQUENCES, RESIDUAL_TRA
 from core.data_loading import group_data_qtype, load_data
 from core.entropy import ensure_entropy_columns
 from core.threshold_analysis import DEFAULT_METRICS, compute_inferred_thresholds
-from self_consistency_eval_util import (
+from self_consistency import (
     SC_INPUT_FOLDER,
     align_baseline_and_sc,
     build_counts_from_correctness,
@@ -536,6 +536,32 @@ def build_all_rows() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def build_base_vs_ft_groups(all_rows: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
+    """Return ordered [(variant_label, subset_df), ...] for archs that have
+    both base and fine-tuned variants. For each arch, base rows are restricted
+    to the datasets where that arch's FT variant exists."""
+    groups: list[tuple[str, pd.DataFrame]] = []
+    for arch in ("qwen", "llama"):
+        ft_mask = all_rows["is_finetuned"] & all_rows["model"].str.contains(
+            f"_{arch}_finetune", regex=False, na=False
+        )
+        ft_rows = all_rows[ft_mask]
+        if ft_rows.empty:
+            continue
+        ft_datasets = set(ft_rows["dataset"])
+        base_rows = all_rows[
+            (~all_rows["is_finetuned"])
+            & (all_rows["model"] == arch)
+            & (all_rows["dataset"].isin(ft_datasets))
+        ]
+        if base_rows.empty:
+            continue
+        arch_label = MODEL_ARCH_DISPLAY[arch]
+        groups.append((f"{arch_label} (Base)", base_rows))
+        groups.append((f"{arch_label} (FT)", ft_rows))
+    return groups
+
+
 # ── LaTeX rendering ──────────────────────────────────────────────────
 
 def _esc(s: str) -> str:
@@ -609,6 +635,51 @@ def make_summary_table(df: pd.DataFrame, caption: str, label: str) -> str:
             )
         lines.append(f"{_esc(method)} & " + " & ".join(cells) + " \\\\")
 
+    lines += ["\\bottomrule", "\\end{tabular}", "\\end{table*}"]
+    return "\n".join(lines) + "\n"
+
+
+def _method_cells_for_group(df: pd.DataFrame, method: str) -> list[str]:
+    """Aggregate cells for one method row in the base-vs-FT table."""
+    cells = []
+    for m in METRIC_NAMES:
+        if method == "Correct":
+            v_series = df[f"Correct_value_{m}"]
+            cells.append(_fmt_cell_with_std(v_series.mean(), v_series.std(), None, None))
+            continue
+        v_col, d_col = f"{method}_value_{m}", f"{method}_delta_{m}"
+        if v_col not in df.columns or df[v_col].notna().sum() == 0:
+            cells.append("--")
+            continue
+        cells.append(
+            _fmt_cell_with_std(
+                df[v_col].mean(), df[v_col].std(),
+                df[d_col].mean(), None,
+            )
+        )
+    return cells
+
+
+def make_base_vs_ft_table(
+    groups: list[tuple[str, pd.DataFrame]], caption: str, label: str
+) -> str:
+    """One row per variant with averaged Second Guess metrics (value and delta
+    vs the paired-set Original baseline)."""
+    metric_headers = [metric_header_latex(m) for m in METRIC_NAMES]
+    lines = [
+        "\\begin{table*}[h]",
+        "\\centering",
+        "\\small",
+        f"\\caption{{{caption}}}",
+        f"\\label{{{label}}}",
+        "\\begin{tabular}{l" + "r" * len(METRIC_NAMES) + "}",
+        "\\toprule",
+        "Variant & " + " & ".join(metric_headers) + " \\\\",
+        "\\midrule",
+    ]
+    for variant, df in groups:
+        cells = _method_cells_for_group(df, METHOD_AC)
+        lines.append(f"{variant} & " + " & ".join(cells) + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}", "\\end{table*}"]
     return "\n".join(lines) + "\n"
 
@@ -708,6 +779,33 @@ def print_summary(df: pd.DataFrame, title: str) -> None:
 
     tbl.align = "r"
     tbl.align["Method"] = "l"
+    print(tbl)
+
+
+def print_base_vs_ft(groups: list[tuple[str, pd.DataFrame]], title: str) -> None:
+    """Console version of the base-vs-FT Second Guess comparison table."""
+    print()
+    print(f"=== {title} ===")
+    tbl = PrettyTable()
+    tbl.field_names = ["Variant"] + [metric_header_console(m) for m in METRIC_NAMES]
+
+    for variant, df in groups:
+        cells = []
+        for m in METRIC_NAMES:
+            v_col, d_col = f"{METHOD_AC}_value_{m}", f"{METHOD_AC}_delta_{m}"
+            if v_col not in df.columns or df[v_col].notna().sum() == 0:
+                cells.append("--")
+                continue
+            cells.append(
+                _fmt_cell_with_std(
+                    df[v_col].mean(), df[v_col].std(),
+                    df[d_col].mean(), None, pm="±",
+                )
+            )
+        tbl.add_row([variant] + cells)
+
+    tbl.align = "r"
+    tbl.align["Variant"] = "l"
     print(tbl)
 
 
@@ -936,7 +1034,7 @@ def make_improvement_scatter(df: pd.DataFrame, save_path: str) -> None:
     # Fit-line legend in the upper-left of the plot.
     if fit_handles:
         fit_leg = ax.legend(
-            handles=fit_handles, loc="upper left",
+            handles=fit_handles, loc="upper right",
             fontsize=9, frameon=True,
         )
         ax.add_artist(fit_leg)
@@ -1155,6 +1253,23 @@ def main() -> None:
     with open(os.path.join(OUTPUT_DIR, "main_finetuned.tex"), "w", encoding="utf-8") as f:
         f.write(main_ft_tex)
 
+    bvf_groups = build_base_vs_ft_groups(all_rows)
+    bvf_path = os.path.join(OUTPUT_DIR, "base_vs_finetuned.tex")
+    if bvf_groups:
+        bvf_tex = make_base_vs_ft_table(
+            bvf_groups,
+            caption=(
+                "Second Guess average performance comparing base and fine-tuned "
+                "variants of Qwen and Llama, restricted to the datasets where both "
+                "variants are available. Each cell shows the averaged metric value "
+                "followed by the averaged absolute percentage-point delta vs the "
+                "Original baseline."
+            ),
+            label="tab:base_vs_finetuned",
+        )
+        with open(bvf_path, "w", encoding="utf-8") as f:
+            f.write(bvf_tex)
+
     appendix_ours_path = os.path.join(OUTPUT_DIR, "appendix_ours.tex")
     appendix_others_path = os.path.join(OUTPUT_DIR, "appendix_others.tex")
     write_appendix_bundle(all_rows, appendix_ours_path, appendix_others_path)
@@ -1175,6 +1290,8 @@ def main() -> None:
 
     print_summary(base_df, "Main Paper Summary -- Base Models")
     print_summary(ft_df, "Main Paper Summary -- Fine-Tuned Models")
+    if bvf_groups:
+        print_base_vs_ft(bvf_groups, "Base vs Fine-Tuned (Qwen & Llama)")
     print_appendix(all_rows, "Appendix -- All Models")
     if breakdown is not None:
         print_change_breakdown(breakdown, BREAKDOWN_DATASET, BREAKDOWN_MODEL)
@@ -1217,6 +1334,8 @@ def main() -> None:
     print()
     print(f"Wrote: {os.path.join(OUTPUT_DIR, 'main_base.tex')}")
     print(f"Wrote: {os.path.join(OUTPUT_DIR, 'main_finetuned.tex')}")
+    if bvf_groups:
+        print(f"Wrote: {bvf_path}")
     print(f"Wrote: {appendix_ours_path}")
     print(f"Wrote: {appendix_others_path}")
     print(f"Wrote: {scatter_path}")
