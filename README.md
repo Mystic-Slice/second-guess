@@ -3,7 +3,7 @@
 Code release for the *second-guess* method: when a model's MCQ answer changes
 after appending an explicit "I don't know" option to the prompt, force the
 prediction to IDK. This repo contains the second-guess evaluator and a set of
-baselines (Augmented prompting, Self-Consistency, Entropy Thresholding) for
+baselines (Augmented prompting, Self-Evaluation, Entropy Thresholding) for
 comparison across four MCQ datasets and several open-weight models.
 
 ## Components
