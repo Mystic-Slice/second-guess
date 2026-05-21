@@ -1,5 +1,5 @@
 OUTPUT_FOLDER = 'residual_trace_plots'
-INPUT_FOLDER = 'outputs'
+INPUT_FOLDER = 'second_guess_outputs'
 
 SETTINGS = {
     'option_sequence': [chr(ord('A') + i) for i in range(26)]

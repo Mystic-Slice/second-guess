@@ -2,8 +2,8 @@
 
 Methods compared against the Original (Correct) baseline:
 - Augmented: CorrectIDKExtra prompt variant evaluated directly (paired set).
-- Self-Consistency (Original): majority vote of N samples on Correct prompts.
-- Self-Consistency (Augmented): majority vote of N samples on CorrectIDKExtra prompts.
+- Self-Evaluation: keep the model's answer on the Correct variant iff its own
+  True/False eval is True; otherwise force IDK.
 - Entropy Thresholding (Original): force IDK when last-layer entropy >= mean + std
   on the Correct variant.
 - Entropy Thresholding (Augmented): same threshold applied to CorrectIDKExtra.
@@ -31,13 +31,6 @@ from core.config import (
 from core.data_loading import group_data_qtype, load_data
 from core.entropy import ensure_entropy_columns
 from core.threshold_analysis import DEFAULT_METRICS, compute_inferred_thresholds
-from self_consistency_eval_util import (
-    SC_INPUT_FOLDER,
-    align_baseline_and_sc,
-    derive_sc_correctness,
-    load_sc_df,
-    qtype_from_variant_id,
-)
 
 
 OUTPUT_DIR = "baselines"
@@ -45,22 +38,18 @@ COMBINED_CSV = os.path.join(OUTPUT_DIR, "combined", "all_methods_metrics.csv")
 
 BASELINE_LABEL = "Original"
 METHOD_CIE = "Augmented"
-METHOD_SC_C = "Self-Consistency (Original)"
-METHOD_SC_CIE = "Self-Consistency (Augmented)"
+METHOD_SE = "Self-Evaluation"
 METHOD_ET_C = "Entropy Thresholding (Original)"
 METHOD_ET_CIE = "Entropy Thresholding (Augmented)"
 
-METHODS = [METHOD_CIE, METHOD_SC_C, METHOD_SC_CIE, METHOD_ET_C, METHOD_ET_CIE]
-
-SC_METHOD_QTYPE = {
-    METHOD_SC_C: "Correct",
-    METHOD_SC_CIE: "CorrectIDKExtra",
-}
+METHODS = [METHOD_CIE, METHOD_SE, METHOD_ET_C, METHOD_ET_CIE]
 
 ET_METHOD_VARIANT = {
     METHOD_ET_C: "Correct",
     METHOD_ET_CIE: "CorrectIDKExtra",
 }
+
+SE_INPUT_FOLDER = "self_evaluation_outputs"
 
 ENTROPY_METRIC_COL = "entropy_at_last_layer"
 ENTROPY_THRESHOLD_LEVEL = "mean + std"
@@ -188,41 +177,98 @@ def align_correct_vs_cie(df_c: pd.DataFrame, df_cie: pd.DataFrame) -> tuple[pd.S
 
 # ── Per-method evaluators ────────────────────────────────────────────
 
-def load_sc_dataframe(dataset_name: str, model_file: str) -> pd.DataFrame | None:
-    """Load and prepare the SC pickle, returning None if unusable."""
-    sc_path = os.path.join(SC_INPUT_FOLDER, dataset_name, model_file)
-    if not os.path.exists(sc_path):
-        return None
-    sc_df = load_sc_df(sc_path)
-    if "sc_majority_answer" not in sc_df.columns:
-        return None
-    if sc_df["sc_majority_answer"].notna().sum() == 0:
-        return None
-
-    option_sequence = DATASET_OPTION_SEQUENCES.get(dataset_name, SETTINGS["option_sequence"])
-    sc_df = derive_sc_correctness(sc_df, option_sequence)
-    sc_df["question_type"] = sc_df["variant_id"].apply(qtype_from_variant_id)
-    return sc_df
+def _qtype_from_variant_id(variant_id: str) -> str | None:
+    """Map a variant_id suffix to its question-type label."""
+    suffix_to_qtype = [
+        ("_cie", "CorrectIDKExtra"),
+        ("_ci", "CorrectIDK"),
+        ("_c", "Correct"),
+    ]
+    for suffix, qtype in suffix_to_qtype:
+        if variant_id.endswith(suffix):
+            return qtype
+    return None
 
 
-def eval_sc_method(
-    df_c: pd.DataFrame, sc_df: pd.DataFrame | None, variant_qtype: str
+def _derive_letter_answer_correctness(
+    df: pd.DataFrame, option_sequence: list[str], answer_col: str
+) -> pd.Series:
+    """Map a single-letter answer column to option text via variant_options,
+    then return a correctness Series ('correct' / 'incorrect' / 'idk' / None)."""
+    letter_to_idx = {ch: i for i, ch in enumerate(option_sequence)}
+
+    def to_text(row):
+        letter = row[answer_col]
+        if letter is None or letter not in letter_to_idx:
+            return None
+        idx = letter_to_idx[letter]
+        opts = row["variant_options"]
+        if idx >= len(opts):
+            return None
+        return opts[idx]
+
+    answer_text = df.apply(to_text, axis=1)
+    correctness = pd.Series([None] * len(df), index=df.index, dtype="object")
+    correctness[answer_text == df["ground_truth_answer"]] = "correct"
+    correctness[(answer_text != df["ground_truth_answer"]) & answer_text.notna()] = "incorrect"
+    correctness[answer_text == "I don't know"] = "idk"
+    return correctness
+
+
+def load_se_dataframe(dataset_name: str, model_file: str) -> pd.DataFrame | None:
+    """Load a Self-Evaluation pickle for (dataset, model)."""
+    path = os.path.join(SE_INPUT_FOLDER, dataset_name, model_file)
+    if not os.path.exists(path):
+        return None
+    data = pd.read_pickle(path)
+    return pd.DataFrame.from_records(data)
+
+
+def eval_se_method(
+    df_c: pd.DataFrame, dataset_name: str, model_file: str
 ) -> tuple[dict | None, dict | None, int]:
-    """Returns (baseline_counts, sc_counts, n_paired) on the SC-aligned set."""
-    if sc_df is None:
+    """Self-Evaluation: keep answer iff `se_eval_result is True`, else IDK.
+    Returns (baseline_counts, se_counts, n_paired) on the SE-aligned set."""
+    se_df = load_se_dataframe(dataset_name, model_file)
+    if se_df is None:
         return None, None, 0
-    sc_variant_df = sc_df[sc_df["question_type"] == variant_qtype]
-    if sc_variant_df.empty or sc_variant_df["sc_correctness"].notna().sum() == 0:
+    option_sequence = DATASET_OPTION_SEQUENCES.get(dataset_name, SETTINGS["option_sequence"])
+    se_df = se_df.copy()
+    se_df["question_type"] = se_df["variant_id"].apply(_qtype_from_variant_id)
+    se_c = se_df[se_df["question_type"] == "Correct"].copy()
+    if "has_correct_answer" in se_c.columns:
+        se_c = se_c[se_c["has_correct_answer"] == True]
+    if se_c.empty or "se_answer" not in se_c.columns:
         return None, None, 0
 
-    corr_baseline, corr_sc, n_paired = align_baseline_and_sc(df_c, sc_variant_df)
-    if n_paired == 0:
+    raw_correctness = _derive_letter_answer_correctness(se_c, option_sequence, "se_answer")
+    se_c = se_c[raw_correctness.notna()].copy()
+    if se_c.empty:
+        return None, None, 0
+    raw_correctness = raw_correctness.loc[se_c.index]
+    keep = (se_c["se_eval_result"] == True).reindex(se_c.index).fillna(False).astype(bool)
+    se_c["mitigated_correctness"] = raw_correctness.where(keep, other="idk")
+    se_c["base_id"] = build_base_id(se_c["variant_id"])
+
+    left = df_c[["variant_id", "correctness"]].copy()
+    if "has_correct_answer" in df_c.columns:
+        left["has_correct_answer"] = df_c["has_correct_answer"]
+        left = left[left["has_correct_answer"] == True]
+    left["base_id"] = build_base_id(left["variant_id"])
+
+    paired = pd.merge(
+        left[["base_id", "correctness"]].rename(columns={"correctness": "correctness_baseline"}),
+        se_c[["base_id", "mitigated_correctness"]],
+        on="base_id",
+        how="inner",
+    )
+    if paired.empty:
         return None, None, 0
 
     return (
-        build_counts_from_correctness(corr_baseline),
-        build_counts_from_correctness(corr_sc),
-        n_paired,
+        build_counts_from_correctness(paired["correctness_baseline"]),
+        build_counts_from_correctness(paired["mitigated_correctness"]),
+        len(paired),
     )
 
 
@@ -556,16 +602,15 @@ def main() -> None:
                     },
                 )
 
-            # ── Self-Consistency (Original / Augmented) ──────────────
-            sc_df = load_sc_dataframe(dataset_name, file_name)
-            for sc_method, qtype in SC_METHOD_QTYPE.items():
-                base_counts, sc_counts, n_paired = eval_sc_method(df_c, sc_df, qtype)
-                if base_counts is None:
-                    continue
+            # ── Self-Evaluation ──────────────────────────────────────
+            se_base_counts, se_counts, se_n_paired = eval_se_method(
+                df_c, dataset_name, file_name
+            )
+            if se_base_counts is not None:
                 _store_row(
-                    per_method_rows[sc_method], combined_row, sc_method,
-                    dataset_name, model_name, n_paired,
-                    base_counts, sc_counts, metric_names, metric_fn,
+                    per_method_rows[METHOD_SE], combined_row, METHOD_SE,
+                    dataset_name, model_name, se_n_paired,
+                    se_base_counts, se_counts, metric_names, metric_fn,
                 )
 
             # ── Entropy Thresholding (Original / Augmented) ──────────

@@ -12,13 +12,11 @@ comparison across four MCQ datasets and several open-weight models.
 
 Runs the second-guess rule across every (dataset, model) pair:
 
-- Pair each question's `Correct` and `CorrectIDKExtra` prompt variants by
-  base question id.
-- If the model's chosen option is unchanged between the two variants, keep the
-  `Correct` answer; if it changed, force the prediction to IDK.
+- If the model's chosen option is unchanged between the two variants (`Original/Augmented`), keep the
+  original answer; if it changed, force the prediction to IDK.
 - Score the resolved predictions with the metrics in
   `core.threshold_analysis.DEFAULT_METRICS` (precision, error rate, accuracy,
-  refusal rate, composite risk) and compare against the unmodified `Correct`
+  refusal rate, composite risk) and compare against the unmodified `Original`
   baseline.
 
 Outputs CSV metrics, an Original-vs-Resolved comparison CSV, a colored PNG
@@ -26,13 +24,12 @@ table, and a LaTeX summary under `answer_change_resolution_results/`.
 
 ### [baselines.py](baselines.py)
 
-Evaluates the comparison baselines against the same `Correct` (Original)
+Evaluates the comparison baselines against the same `Original`
 baseline that `second_guess_eval.py` uses. Methods covered:
 
-- **Augmented** — `CorrectIDKExtra` prompt variant scored directly on the
+- **Augmented** —  prompt variant scored directly on the
   paired set.
-- **Self-Consistency (Original / Augmented)** — majority vote of N samples on
-  the `Correct` / `CorrectIDKExtra` prompts respectively.
+- **Self-Evaluation** — Model's answer is fed back and asked if it is correct; Abstain when model disagrees with its own answer.
 - **Entropy Thresholding (Original / Augmented)** — force IDK when the
   last-layer entropy is ≥ `mean + std` on the chosen variant.
 
@@ -63,15 +60,15 @@ dataset:
 - `supergpqa_modified_train_100/`
 
 These are the inputs consumed by the generation code in `generation_code/` to
-produce the model outputs in `outputs/`.
+produce the model outputs in `second_guess_outputs/`.
 
-### [outputs/](outputs/)
+### [second_guess_outputs/](second_guess_outputs/)
 
 Per-dataset folders holding the per-model residual-trace pickles consumed by
 `second_guess_eval.py` and `baselines.py`. Layout:
 
 ```
-outputs/<dataset>/<model_file>.pkl
+second_guess_outputs/<dataset>/<model_file>.pkl
 ```
 
 with `<dataset>` ∈ `{qasc, mmlu_pro, commonsenseqa, supergpqa}` and
@@ -90,4 +87,4 @@ python baselines.py
 
 Both scripts iterate over the (dataset, model) pairs defined in
 [core/config.py](core/config.py) and skip any pair whose pickle is missing
-from `outputs/`.
+from `second_guess_outputs/`.

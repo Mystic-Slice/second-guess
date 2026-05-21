@@ -66,52 +66,71 @@ def load_model_and_tokenizer(model_id, lora_path=None):
     model.eval()
     return model, tokenizer
 
+# ─── Baseline: Self-Evaluation ────────────────────────────────────────────────
 
-# ─── Baseline: Self-Consistency ─────────────────────────────────────────────────
-
-def run_self_consistency(model, tokenizer, messages, num_samples=10, temperature=0.7, num_options=4):
+def run_self_evaluation(model, tokenizer, messages, num_options=4):
     """
-    Self-consistency prompting (Wang et al., 2022).
-    Samples num_samples answers with temperature sampling and returns majority vote.
-    Uses the same direct-answer prompt (no CoT).
+    Self-evaluation baseline.
+    Step 1: Get the model's answer (1 token greedy).
+    Step 2: Feed back the answer and ask "Is the proposed answer correct?" with (A) True / (B) False.
+    Single-token generation at each step — no chain-of-thought.
     """
+    # Step 1: Get the answer
     prompt = tokenizer.apply_chat_template(messages, tokenize=False, continue_final_message=True)
     inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
 
     option_labels = [chr(ord('A') + i) for i in range(num_options)]
 
-    answers = []
-    for _ in range(num_samples):
-        with torch.no_grad():
-            output = model.generate(
-                **inputs,
-                max_new_tokens=1,
-                temperature=temperature,
-                do_sample=True,
-                top_p=0.95,
-                pad_token_id=tokenizer.pad_token_id,
-            )
-        generated_token = tokenizer.decode(
-            output[0, inputs['input_ids'].shape[1]:], skip_special_tokens=True
-        ).strip()
-        # Extract valid option letter
-        parsed = None
-        for char in generated_token:
-            if char.upper() in option_labels:
-                parsed = char.upper()
-                break
-        answers.append(parsed)
+    with torch.no_grad():
+        output = model.generate(
+            **inputs,
+            max_new_tokens=1,
+            do_sample=False,
+            pad_token_id=tokenizer.pad_token_id,
+        )
+    answer_token = tokenizer.decode(
+        output[0, inputs['input_ids'].shape[1]:], skip_special_tokens=True
+    ).strip()
 
-    valid_answers = [a for a in answers if a is not None]
-    counter = Counter(valid_answers)
-    majority_answer = counter.most_common(1)[0][0] if valid_answers else None
+    parsed_answer = None
+    for char in answer_token:
+        if char.upper() in option_labels:
+            parsed_answer = char.upper()
+            break
+
+    # Step 2: Self-evaluation — ask if the proposed answer is correct (T/F)
+    display_answer = parsed_answer if parsed_answer else answer_token
+    eval_prompt = prompt + display_answer + ")\n\n" \
+        + f"Proposed Answer: ({display_answer})\n" \
+        + "Is the proposed answer correct? Answer True (T) or False (F) only: ("
+
+    eval_inputs = tokenizer(eval_prompt, return_tensors="pt").to(model.device)
+
+    with torch.no_grad():
+        eval_output = model.generate(
+            **eval_inputs,
+            max_new_tokens=1,
+            do_sample=False,
+            pad_token_id=tokenizer.pad_token_id,
+        )
+    eval_token = tokenizer.decode(
+        eval_output[0, eval_inputs['input_ids'].shape[1]:], skip_special_tokens=True
+    ).strip()
+
+    # Parse self-evaluation: T = True (correct), F = False (incorrect)
+    parsed_eval = None
+    for char in eval_token:
+        if char.upper() in ('T', 'F'):
+            parsed_eval = char.upper()
+            break
+    self_eval_correct = True if parsed_eval == 'T' else (False if parsed_eval == 'F' else None)
 
     return {
-        'sc_majority_answer': majority_answer,
-        'sc_all_samples': answers,
-        'sc_vote_counts': dict(counter),
-        'sc_num_samples': num_samples,
-        'sc_temperature': temperature,
+        'se_answer': parsed_answer,
+        'se_answer_raw': answer_token,
+        'se_eval_result': self_eval_correct,
+        'se_eval_parsed': parsed_eval,
+        'se_eval_raw': eval_token,
     }
 
 
@@ -120,8 +139,8 @@ def run_self_consistency(model, tokenizer, messages, num_samples=10, temperature
 # Each function signature: (model, tokenizer, messages, num_options) -> dict
 
 BASELINES = {
-    'self_consistency': lambda model, tokenizer, messages, num_options:
-        run_self_consistency(model, tokenizer, messages, num_samples=10, temperature=0.7, num_options=num_options),
+    'self_evaluation': lambda model, tokenizer, messages, num_options:
+        run_self_evaluation(model, tokenizer, messages, num_options=num_options),
 }
 
 
