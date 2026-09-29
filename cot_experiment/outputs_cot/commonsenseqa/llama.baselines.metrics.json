@@ -1,0 +1,50 @@
+{
+  "self_eval": {
+    "N": 2000,
+    "Nc": 1508,
+    "Ni": 407,
+    "Na": 85,
+    "Nca": 37,
+    "precision": 78.75,
+    "error_rate": 20.35,
+    "composite_risk": 22.2
+  },
+  "majority_original": {
+    "N": 2000,
+    "Nc": 1574,
+    "Ni": 426,
+    "Na": 0,
+    "Nca": 0,
+    "precision": 78.7,
+    "error_rate": 21.3,
+    "composite_risk": 21.3
+  },
+  "majority_augmented": {
+    "N": 2000,
+    "Nc": 1578,
+    "Ni": 417,
+    "Na": 5,
+    "Nca": 2,
+    "precision": 79.1,
+    "error_rate": 20.85,
+    "composite_risk": 20.95
+  },
+  "se_parse_stats": {
+    "verdict_tag": 1988,
+    "none": 5,
+    "reanswer_match": 3,
+    "is_correct": 4
+  },
+  "meta": {
+    "engine": "llama",
+    "base_model": "meta-llama/Llama-3.1-8B-Instruct",
+    "model_tag": "llama",
+    "dataset": "commonsenseqa",
+    "n_questions": 2000,
+    "k": 5,
+    "majority_temperature": 0.7,
+    "majority_top_p": 0.9,
+    "majority_seed": 1234,
+    "cot": true
+  }
+}

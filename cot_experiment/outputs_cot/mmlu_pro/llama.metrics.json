@@ -1,0 +1,58 @@
+{
+  "original": {
+    "N": 2000,
+    "Nc": 1122,
+    "Ni": 878,
+    "Na": 0,
+    "Nca": 0,
+    "precision": 56.1,
+    "error_rate": 43.9,
+    "composite_risk": 43.9
+  },
+  "augmented": {
+    "N": 2000,
+    "Nc": 1111,
+    "Ni": 480,
+    "Na": 409,
+    "Nca": 62,
+    "precision": 69.83,
+    "error_rate": 24.0,
+    "composite_risk": 27.1
+  },
+  "second_guess": {
+    "N": 2000,
+    "Nc": 921,
+    "Ni": 204,
+    "Na": 875,
+    "Nca": 201,
+    "precision": 81.87,
+    "error_rate": 10.2,
+    "composite_risk": 20.25
+  },
+  "parse_stats": {
+    "r1": {
+      "none": 378,
+      "answer_tag": 1520,
+      "option_word": 41,
+      "paren_letter": 60,
+      "answer_is": 1
+    },
+    "r2": {
+      "none": 386,
+      "answer_tag": 1509,
+      "paren_letter": 65,
+      "option_word": 32,
+      "answer_is": 7,
+      "correct_option": 1
+    }
+  },
+  "meta": {
+    "engine": "llama",
+    "base_model": "meta-llama/Llama-3.1-8B-Instruct",
+    "model_tag": "llama",
+    "dataset": "mmlu_pro",
+    "lora": null,
+    "n_questions": 2000,
+    "cot": true
+  }
+}

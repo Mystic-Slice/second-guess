@@ -1,0 +1,48 @@
+{
+  "self_eval": {
+    "N": 2000,
+    "Nc": 658,
+    "Ni": 109,
+    "Na": 1233,
+    "Nca": 737,
+    "precision": 85.79,
+    "error_rate": 5.45,
+    "composite_risk": 42.3
+  },
+  "majority_original": {
+    "N": 2000,
+    "Nc": 1389,
+    "Ni": 611,
+    "Na": 0,
+    "Nca": 0,
+    "precision": 69.45,
+    "error_rate": 30.55,
+    "composite_risk": 30.55
+  },
+  "majority_augmented": {
+    "N": 2000,
+    "Nc": 1346,
+    "Ni": 578,
+    "Na": 76,
+    "Nca": 34,
+    "precision": 69.96,
+    "error_rate": 28.9,
+    "composite_risk": 30.6
+  },
+  "se_parse_stats": {
+    "verdict_tag": 1993,
+    "none": 7
+  },
+  "meta": {
+    "engine": "granite",
+    "base_model": "ibm-granite/granite-3.3-2b-instruct",
+    "model_tag": "granite",
+    "dataset": "commonsenseqa",
+    "n_questions": 2000,
+    "k": 5,
+    "majority_temperature": 0.7,
+    "majority_top_p": 0.9,
+    "majority_seed": 1234,
+    "cot": true
+  }
+}

@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Model weights / checkpoints (not distributed)
+model_checkpoints/
+model_checkpoints_merged/
+*.safetensors
+*.bin
+*.pt
+*.ckpt
+
+# HuggingFace datasets cache shards and cluster logs
+cache-*.arrow
+slurm-*.out
+
+.DS_Store

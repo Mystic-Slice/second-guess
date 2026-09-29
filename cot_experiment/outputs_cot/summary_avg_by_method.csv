@@ -1,0 +1,7 @@
+method,precision,precision_delta,error_rate,error_rate_delta,composite_risk,composite_risk_delta
+original,56.19,0.0,43.81,0.0,43.81,0.0
+augmented,62.16,5.97,31.72,-12.08,34.16,-9.65
+self_eval,68.26,12.07,19.35,-24.45,30.34,-13.47
+majority_original,59.0,2.8,41.0,-2.8,41.0,-2.8
+majority_augmented,62.34,6.15,33.08,-10.73,35.05,-8.76
+second_guess,71.24,15.05,15.98,-27.83,26.27,-17.54

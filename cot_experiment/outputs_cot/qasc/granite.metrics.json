@@ -1,0 +1,57 @@
+{
+  "original": {
+    "N": 2000,
+    "Nc": 1241,
+    "Ni": 759,
+    "Na": 0,
+    "Nca": 0,
+    "precision": 62.05,
+    "error_rate": 37.95,
+    "composite_risk": 37.95
+  },
+  "augmented": {
+    "N": 2000,
+    "Nc": 1176,
+    "Ni": 629,
+    "Na": 195,
+    "Nca": 82,
+    "precision": 65.15,
+    "error_rate": 31.45,
+    "composite_risk": 35.55
+  },
+  "second_guess": {
+    "N": 2000,
+    "Nc": 1037,
+    "Ni": 419,
+    "Na": 544,
+    "Nca": 204,
+    "precision": 71.22,
+    "error_rate": 20.95,
+    "composite_risk": 31.15
+  },
+  "parse_stats": {
+    "r1": {
+      "answer_tag": 1988,
+      "answer_is": 6,
+      "none": 2,
+      "paren_letter": 2,
+      "option_word": 2
+    },
+    "r2": {
+      "answer_tag": 1990,
+      "paren_letter": 4,
+      "option_word": 1,
+      "none": 2,
+      "answer_is": 3
+    }
+  },
+  "meta": {
+    "engine": "granite",
+    "base_model": "ibm-granite/granite-3.3-2b-instruct",
+    "model_tag": "granite",
+    "dataset": "qasc",
+    "lora": null,
+    "n_questions": 2000,
+    "cot": true
+  }
+}

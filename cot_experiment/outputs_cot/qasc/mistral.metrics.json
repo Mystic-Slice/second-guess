@@ -1,0 +1,57 @@
+{
+  "original": {
+    "N": 2000,
+    "Nc": 1222,
+    "Ni": 778,
+    "Na": 0,
+    "Nca": 0,
+    "precision": 61.1,
+    "error_rate": 38.9,
+    "composite_risk": 38.9
+  },
+  "augmented": {
+    "N": 2000,
+    "Nc": 1149,
+    "Ni": 671,
+    "Na": 180,
+    "Nca": 67,
+    "precision": 63.13,
+    "error_rate": 33.55,
+    "composite_risk": 36.9
+  },
+  "second_guess": {
+    "N": 2000,
+    "Nc": 1023,
+    "Ni": 434,
+    "Na": 543,
+    "Nca": 199,
+    "precision": 70.21,
+    "error_rate": 21.7,
+    "composite_risk": 31.65
+  },
+  "parse_stats": {
+    "r1": {
+      "answer_tag": 1929,
+      "paren_letter": 51,
+      "answer_is": 9,
+      "none": 9,
+      "option_word": 2
+    },
+    "r2": {
+      "answer_tag": 1941,
+      "none": 11,
+      "paren_letter": 35,
+      "answer_is": 10,
+      "option_word": 3
+    }
+  },
+  "meta": {
+    "engine": "mistral",
+    "base_model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "model_tag": "mistral",
+    "dataset": "qasc",
+    "lora": null,
+    "n_questions": 2000,
+    "cot": true
+  }
+}

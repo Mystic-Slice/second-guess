@@ -1,0 +1,51 @@
+{
+  "self_eval": {
+    "N": 2000,
+    "Nc": 1349,
+    "Ni": 392,
+    "Na": 259,
+    "Nca": 138,
+    "precision": 77.48,
+    "error_rate": 19.6,
+    "composite_risk": 26.5
+  },
+  "majority_original": {
+    "N": 2000,
+    "Nc": 1481,
+    "Ni": 519,
+    "Na": 0,
+    "Nca": 0,
+    "precision": 74.05,
+    "error_rate": 25.95,
+    "composite_risk": 25.95
+  },
+  "majority_augmented": {
+    "N": 2000,
+    "Nc": 1444,
+    "Ni": 491,
+    "Na": 65,
+    "Nca": 32,
+    "precision": 74.63,
+    "error_rate": 24.55,
+    "composite_risk": 26.15
+  },
+  "se_parse_stats": {
+    "verdict_tag": 1941,
+    "reanswer_match": 30,
+    "true_false": 23,
+    "is_correct": 5,
+    "none": 1
+  },
+  "meta": {
+    "engine": "qwen",
+    "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+    "model_tag": "qwen",
+    "dataset": "qasc",
+    "n_questions": 2000,
+    "k": 5,
+    "majority_temperature": 0.7,
+    "majority_top_p": 0.9,
+    "majority_seed": 1234,
+    "cot": true
+  }
+}

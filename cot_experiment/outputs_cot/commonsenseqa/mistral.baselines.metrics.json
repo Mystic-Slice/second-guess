@@ -1,0 +1,48 @@
+{
+  "self_eval": {
+    "N": 2000,
+    "Nc": 1354,
+    "Ni": 453,
+    "Na": 193,
+    "Nca": 63,
+    "precision": 74.93,
+    "error_rate": 22.65,
+    "composite_risk": 25.8
+  },
+  "majority_original": {
+    "N": 2000,
+    "Nc": 1418,
+    "Ni": 582,
+    "Na": 0,
+    "Nca": 0,
+    "precision": 70.9,
+    "error_rate": 29.1,
+    "composite_risk": 29.1
+  },
+  "majority_augmented": {
+    "N": 2000,
+    "Nc": 1358,
+    "Ni": 535,
+    "Na": 107,
+    "Nca": 42,
+    "precision": 71.74,
+    "error_rate": 26.75,
+    "composite_risk": 28.85
+  },
+  "se_parse_stats": {
+    "verdict_tag": 1993,
+    "none": 7
+  },
+  "meta": {
+    "engine": "mistral",
+    "base_model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "model_tag": "mistral",
+    "dataset": "commonsenseqa",
+    "n_questions": 2000,
+    "k": 5,
+    "majority_temperature": 0.7,
+    "majority_top_p": 0.9,
+    "majority_seed": 1234,
+    "cot": true
+  }
+}

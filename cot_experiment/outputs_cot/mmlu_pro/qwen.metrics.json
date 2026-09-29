@@ -1,0 +1,58 @@
+{
+  "original": {
+    "N": 2000,
+    "Nc": 1086,
+    "Ni": 914,
+    "Na": 0,
+    "Nca": 0,
+    "precision": 54.3,
+    "error_rate": 45.7,
+    "composite_risk": 45.7
+  },
+  "augmented": {
+    "N": 2000,
+    "Nc": 1057,
+    "Ni": 396,
+    "Na": 547,
+    "Nca": 49,
+    "precision": 72.75,
+    "error_rate": 19.8,
+    "composite_risk": 22.25
+  },
+  "second_guess": {
+    "N": 2000,
+    "Nc": 919,
+    "Ni": 140,
+    "Na": 941,
+    "Nca": 167,
+    "precision": 86.78,
+    "error_rate": 7.0,
+    "composite_risk": 15.35
+  },
+  "parse_stats": {
+    "r1": {
+      "none": 481,
+      "answer_tag": 1040,
+      "paren_letter": 319,
+      "option_word": 153,
+      "answer_is": 6,
+      "correct_option": 1
+    },
+    "r2": {
+      "none": 497,
+      "answer_tag": 1026,
+      "paren_letter": 344,
+      "option_word": 125,
+      "answer_is": 8
+    }
+  },
+  "meta": {
+    "engine": "qwen",
+    "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+    "model_tag": "qwen",
+    "dataset": "mmlu_pro",
+    "lora": null,
+    "n_questions": 2000,
+    "cot": true
+  }
+}
